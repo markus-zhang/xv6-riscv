@@ -23,7 +23,7 @@ struct superblock {
 };
 
 #define XVFSMAGIC 0x10203040
-#define VSFSMAGIC 0x40302010
+#define VSFSMAGIC 0x10203041
 
 #define NDIRECT   12
 #define NINDIRECT (BSIZE / sizeof(uint))

@@ -2,12 +2,17 @@
 #include "param.h"
 #include "fs.h"
 #include "defs.h"
+#include "config.h"
 
 #define NINODES 200
 
 struct fstype filesystems[] = {
+#ifdef CONFIG_XVFS_FS
   {xvfs_readsb, "xvfs"},
+#endif
+#ifdef CONFIG_VSFS_FS
   {vsfs_readsb, "vsfs"},
+#endif
 };
 
 // A very simple implementation of read_super:

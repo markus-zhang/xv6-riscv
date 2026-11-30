@@ -31,6 +31,7 @@ struct superblock sb;
 
 // VFS Project
 extern struct fstype filesystems[];
+int rootfstype;
 
 // Read the super block.
 static void
@@ -44,6 +45,7 @@ readsb(int dev, struct superblock *sb)
 }
 
 // VFS Project: Remove the static status as filesystem.c needs to reference it
+// TODO: Should take the "default" sb, modify according to the need of this specific filesystem, and return it. However, this is not a pointer so cannot return NULL...but maybe caller can decalre success = -1, and then success = xvfs_readsb(), finally check success.
 int
 xvfs_readsb(int dev, struct superblock *sb)
 {
@@ -52,9 +54,11 @@ xvfs_readsb(int dev, struct superblock *sb)
   bp = bread(dev, 1);
   memmove(sb, bp->data, sizeof(*sb));
   brelse(bp);
+  return 0;
 }
 
 // VFS Project: Remove the static status as filesystem.c needs to reference it
+// TODO: Increment sb->size to 3000, and figure out some filesystem specific data to embed into super block (currently cannot do that because the super block doesn't have that embed -- need to be extremely careful about that embedding, do not want to break existing code...)
 int
 vsfs_readsb(int dev, struct superblock *sb)
 {
@@ -63,6 +67,7 @@ vsfs_readsb(int dev, struct superblock *sb)
   bp = bread(dev, 1);
   memmove(sb, bp->data, sizeof(*sb));
   brelse(bp);
+  return 0;
 }
 
 // Init fs
@@ -90,6 +95,8 @@ vfsinit(int dev)
       fstype.read_super()
     }
   */
+   
+  rootfstype = -1;
 
   // struct fstype *fs;
 
@@ -103,7 +110,8 @@ vfsinit(int dev)
     if (fs.read_super(dev))
     {
       // We need to tell the kernel which fs is valid
-      // TODO: Research what is the impact if sb contains an extra field that tells the kernel which fs it is -- Linux 1.00 has a UNION but let's start with a char *
+      // rootfstype is a "global" variable that tells the kernel
+      rootfstype = i;
       
       // TODO: What should I do with struct fstype fs? Looks like it's useless now...
     }
@@ -113,6 +121,7 @@ vfsinit(int dev)
     ireclaim(dev);
 
   }
+  // 14166639600
 
   // readsb(dev, &sb);
   // switch (sb.magic)
