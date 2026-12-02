@@ -1,15 +1,36 @@
+/*
+  This is the VSFS version of mkfs.c
+  It is exactly the same as the XVFS version of mkfs.c,
+  except that it includes a differet param.h
+*/
+
 #include <stdio.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 #include <fcntl.h>
 #include <assert.h>
+#include <getopt.h>
 
 #define stat xv6_stat // avoid clash with host struct stat
 #include "include/types.h"
 #include "include/fs.h"
 #include "include/stat.h"
 #include "include/param.h"
+
+struct fs_config
+{
+  const char *name;
+  uint len;
+  uint magic;
+  uint size;
+};
+
+static struct fs_config configs[] = 
+{
+  {"xvfs", 4, XVFSMAGIC, FSSIZE},
+  {"vsfs", 4, VSFSMAGIC, FSSIZE_VSFS},
+};
 
 #ifndef static_assert
 #define static_assert(a, b)                                                    \
@@ -24,6 +45,10 @@
 
 // Disk layout:
 // [ boot block | sb block | log | inode blocks | free bit map | data blocks ]
+
+// VFS Project: fssize and magic are different between xvfs and vsfs
+int fssize;
+uint magic;
 
 int nbitmap = FSSIZE / BPB + 1;
 int ninodeblocks = NINODES / IPB + 1;
@@ -96,32 +121,98 @@ main(int argc, char *argv[])
   char buf[BSIZE];
   struct dinode din;
 
+  char c;
+  char *output = NULL;
+  char *fs = NULL;
+  static struct option long_options[] = 
+  {
+    {"output", required_argument, NULL, 'o'},
+    {"fs", required_argument, NULL, 'f'},
+    {0, 0, 0, 0}
+  };
+
   static_assert(sizeof(int) == 4, "Integers must be 4 bytes!");
 
-  if (argc < 2) {
-    fprintf(stderr, "Usage: mkfs fs.img files...\n");
+  /**
+   * NOTE: VFS project
+   * Now we need to pass two option arguments to mkfs:
+   * -o, or --output, that gives the name of the output image;
+   * -f, or --fs, that indicates the name of the filesystem;
+   * 
+   * mkfs --output fs.img --fs xvfs
+   * 
+   * mkfs has hardcoded routines to build the image based on the filesystem given.
+   */
+
+   // At least 6 arguments
+   // --output fs.img --fs xvfs <file_name>
+  if (argc < 6) {
+    fprintf(stderr, "Usage: mkfs --output fs.img --fs xvfs <filename>...\n");
+    fprintf(stderr, "or: mkfs -o fs.img -f xvfs <filename>...\n");
     exit(1);
+  }
+
+  while ((c = getopt_long(argc, argv, "o:f:", long_options, NULL)) != -1)
+  {
+    switch (c)
+    {
+      case 'o':
+      {
+        output = optarg;
+        break;
+      }
+      case 'f':
+      {
+        fs = optarg;
+        break;
+      }
+      default:
+      {
+        fprintf(stderr, "Undefined options %s\n", optarg);
+        exit(1);
+      }
+    }
   }
 
   /**NOTE - sizes of struct dinode and dirent must divide BSIZE (1024) */
   assert((BSIZE % sizeof(struct dinode)) == 0);
   assert((BSIZE % sizeof(struct dirent)) == 0);
 
-    /**NOTE - open() fs.img for R/W */
-  fsfd = open(argv[1], O_RDWR | O_CREAT | O_TRUNC, 0666);
+  /**NOTE - open() fs.img for R/W */
+  // fsfd = open(argv[1], O_RDWR | O_CREAT | O_TRUNC, 0666);
+  fsfd = open(output, O_RDWR | O_CREAT | O_TRUNC, 0666);
   if (fsfd < 0)
     die(argv[1]);
+
+  // VFS Project: Once we know the filesystem, pick the corresponding header file
+  int i = 0;
+  for (; i < sizeof(configs) / sizeof(configs[0]); i++)
+  {
+    if (strncmp(fs, configs[i].name, configs[i].len) == 0)
+    {
+      fs = configs[i].size;
+      magic = configs[i].magic;
+      break;
+    }
+  }
+  if (i >= sizeof(configs) / sizeof(configs[0]))
+  {
+    die("No filesystem in the fs_config array");
+  }
+
+  // VFS Project: The only variable we need to redefine as it was defined at the top initially
+  nbitmap = fssize / BPB + 1;
 
   // 1 fs block = 1 disk sector
   /**NOTE - 1 boot sector + 1 superblock = 2 blocks, and then the log blocks, etc. 
    * All these are blocks that contain the metadata blocks of the FS, except the boot sector.
   */
   nmeta = 2 + nlog + ninodeblocks + nbitmap;
-  nblocks = FSSIZE - nmeta;
+  nblocks = fssize - nmeta;
 
   /**NOTE - Building up the superblock, which contains the metadata of the FS */
-  sb.magic = XVFSMAGIC;
-  sb.size = xint(FSSIZE);
+  sb.magic = magic;
+  sb.size = xint(fssize);
   sb.nblocks = xint(nblocks);
   sb.ninodes = xint(NINODES);
   sb.nlog = xint(nlog);
@@ -131,7 +222,7 @@ main(int argc, char *argv[])
 
   printf(
     "nmeta %d (boot, super, log blocks %u, inode blocks %u, bitmap blocks %u) blocks %d total %d\n",
-    nmeta, nlog, ninodeblocks, nbitmap, nblocks, FSSIZE);
+    nmeta, nlog, ninodeblocks, nbitmap, nblocks, fssize);
 
   /**NOTE - The block no. of the first freeblock */
   freeblock = nmeta; // the first free block that we can allocate
@@ -140,7 +231,7 @@ main(int argc, char *argv[])
    * wesct() takes fsfd, the file descriptor of fs.img.
    * This should write into the on-disk file eventually.
   */
-  for (i = 0; i < FSSIZE; i++)
+  for (i = 0; i < fssize; i++)
     wsect(i, zeroes);
 
   memset(buf, 0, sizeof(buf));
