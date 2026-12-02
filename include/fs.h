@@ -44,7 +44,7 @@ struct dinode {
 
 struct fstype
 {
-  int (*read_super) (int dev);
+  int (*read_super) (int dev, struct superblock *);
   char *fsname;
 };
 

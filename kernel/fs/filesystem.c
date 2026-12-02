@@ -1,6 +1,7 @@
 #include "types.h"
 #include "param.h"
 #include "fs.h"
+#include "riscv.h"
 #include "defs.h"
 #include "config.h"
 

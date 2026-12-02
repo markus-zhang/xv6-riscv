@@ -107,7 +107,7 @@ vfsinit(int dev)
     // Since my *_readsb functions do not return pointers, I decided to let them return an integer to indicate success or fail
     struct fstype fs = filesystems[i];
 
-    if (fs.read_super(dev))
+    if (fs.read_super(dev, &sb))
     {
       // We need to tell the kernel which fs is valid
       // rootfstype is a "global" variable that tells the kernel
