@@ -26,6 +26,13 @@
 // only one device
 struct superblock sb;
 
+// VFS Project: Separate sb pointer just in case
+// struct superblock * super_block;
+
+// VFS Project
+extern struct fstype filesystems[];
+int rootfstype;
+
 // Read the super block.
 static void
 readsb(int dev, struct superblock *sb)
@@ -37,15 +44,101 @@ readsb(int dev, struct superblock *sb)
   brelse(bp);
 }
 
+// VFS Project: Remove the static status as filesystem.c needs to reference it
+// TODO: Should take the "default" sb, modify according to the need of this specific filesystem, and return it. However, this is not a pointer so cannot return NULL...but maybe caller can decalre success = -1, and then success = xvfs_readsb(), finally check success.
+int
+xvfs_readsb(int dev, struct superblock *sb)
+{
+  struct buf *bp;
+
+  bp = bread(dev, 1);
+  memmove(sb, bp->data, sizeof(*sb));
+  brelse(bp);
+  return 0;
+}
+
+// VFS Project: Remove the static status as filesystem.c needs to reference it
+// TODO: Increment sb->size to 3000, and figure out some filesystem specific data to embed into super block (currently cannot do that because the super block doesn't have that embed -- need to be extremely careful about that embedding, do not want to break existing code...)
+int
+vsfs_readsb(int dev, struct superblock *sb)
+{
+  struct buf *bp;
+
+  bp = bread(dev, 1);
+  memmove(sb, bp->data, sizeof(*sb));
+  brelse(bp);
+  return 0;
+}
+
 // Init fs
 void
 fsinit(int dev)
 {
   readsb(dev, &sb);
-  if (sb.magic != FSMAGIC)
+  if (sb.magic != XVFSMAGIC)
     panic("invalid file system");
   initlog(dev, &sb);
   ireclaim(dev);
+}
+
+/**
+ * VFS project: Init VFS 
+ * Return the correct superblock as sb
+ */ 
+void
+vfsinit(int dev)
+{
+  /*
+    Should be something like this:
+    for each fstype in filesystems[]
+    {
+      fstype.read_super()
+    }
+  */
+   
+  rootfstype = -1;
+
+  // struct fstype *fs;
+
+  for (int i = 0; i <= 1; i++)
+  {
+    // Now that we do NOT have a supoerblock *, what do we do?
+    // Linux 1.00 calls *_read_super(), what do they do actually?
+    // Since my *_readsb functions do not return pointers, I decided to let them return an integer to indicate success or fail
+    struct fstype fs = filesystems[i];
+
+    if (fs.read_super(dev, &sb))
+    {
+      // We need to tell the kernel which fs is valid
+      // rootfstype is a "global" variable that tells the kernel
+      rootfstype = i;
+      
+      // TODO: What should I do with struct fstype fs? Looks like it's useless now...
+    }
+
+    // TODO: This need more work, because sb is the same for every individual filesystem
+    initlog(dev, &sb);
+    ireclaim(dev);
+
+  }
+  // 14166639600
+
+  // readsb(dev, &sb);
+  // switch (sb.magic)
+  // {
+  //   case XVFSMAGIC:
+  //   {
+
+  //   }
+  //   case VSFSMAGIC:
+  //   {
+
+  //   }
+  //   default:
+  //   {
+  //     panic("invalid file system");
+  //   }
+  // }
 }
 
 // Zero a block.

@@ -2,6 +2,14 @@
 
 2. ~~Maybe optimize the directory structure first -- create an `include/` directory and move all kernel header files there. Ignore the user header files for now.~~
 
-3. Start moving the filesystem header files into a separate directory, either `kernel/fs` or `include/fs`. I prefer the latter, but make sure to do some research beforehand.
+2026-11-29
 
-4. Start moving the filesystem source files into `kernel/fs`. Take a look of Linux 1.00 VFS, which files should I move?
+I decide to remove all texts in this file and start from scratch. Each TODO should be a coding item, not a reading/research item. I don't have any experience to design, so reading/research should lead to coding.
+
+TODO: Modify `mkfs_vfs.c` so that the program should take the -o and -f options.
+
+  E.g.: `-o fs.img -f xvfs <List of user space programs>` 
+  
+  Output to `fs.img`, using the XVFS filesystem -> `mkfs_vfs.c` should call `mkfs_xvfs()` to setup xvfs specific stuffs. 
+
+  This also means I should create two `params.h`, one for xvfs and one for vsfs, and `mkfs_vfs.c` should include one of them based on the `-f` option.

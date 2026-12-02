@@ -10,8 +10,9 @@
 //
 // mkfs computes the super block and builds an initial file system. The
 // super block describes the disk layout:
+// TODO: VFS Project - superblock should include a union for all individual filesystems so that *_readsb() or fsinit() can write data into. Check Linux 1.00 struct super_block for ideas.
 struct superblock {
-  uint magic;      // Must be FSMAGIC
+  uint magic;      // Must be XVFSMAGIC
   uint size;       // Size of file system image (blocks)
   uint nblocks;    // Number of data blocks
   uint ninodes;    // Number of inodes.
@@ -21,7 +22,8 @@ struct superblock {
   uint bmapstart;  // Block number of first free map block
 };
 
-#define FSMAGIC 0x10203040
+#define XVFSMAGIC 0x10203040
+#define VSFSMAGIC 0x10203041
 
 #define NDIRECT   12
 #define NINDIRECT (BSIZE / sizeof(uint))
@@ -37,6 +39,16 @@ struct dinode {
   uint size;               // Size of file (bytes)
   uint addrs[NDIRECT + 1]; // Data block addresses
 };
+
+// struct superblock read_super(char *fsname);
+
+struct fstype
+{
+  int (*read_super) (int dev, struct superblock *);
+  char *fsname;
+};
+
+struct fstype *getfstype(char *name);
 
 // Inodes per block.
 #define IPB (BSIZE / sizeof(struct dinode))
