@@ -31,6 +31,7 @@ struct superblock sb;
 
 // VFS Project
 extern struct fstype filesystems[];
+struct fstype *rootfs;
 int rootfstype;
 
 // Read the super block.
@@ -44,21 +45,29 @@ readsb(int dev, struct superblock *sb)
   brelse(bp);
 }
 
-// VFS Project: Remove the static status as filesystem.c needs to reference it
-// TODO: Should take the "default" sb, modify according to the need of this specific filesystem, and return it. However, this is not a pointer so cannot return NULL...but maybe caller can decalre success = -1, and then success = xvfs_readsb(), finally check success.
+// VFS Project: Read the superblock and get the fs type
 int
 xvfs_readsb(int dev, struct superblock *sb)
 {
+  printk("readsb: trying xvfs...\n");
   struct buf *bp;
 
   bp = bread(dev, 1);
   memmove(sb, bp->data, sizeof(*sb));
   brelse(bp);
-  return 0;
+
+  // TODO: Modify getfstype to pass &sb too because sb is n/a in filesystem.c
+  if (getfstype("xvfs", &sb))
+  {
+    // TODO: getfstype() is not correctly implemented. It should reject instead of looping through all filesystems.
+  }
+  // Mismatch
+  else
+  {
+    return 0;
+  }
 }
 
-// VFS Project: Remove the static status as filesystem.c needs to reference it
-// TODO: Increment sb->size to 3000, and figure out some filesystem specific data to embed into super block (currently cannot do that because the super block doesn't have that embed -- need to be extremely careful about that embedding, do not want to break existing code...)
 int
 vsfs_readsb(int dev, struct superblock *sb)
 {

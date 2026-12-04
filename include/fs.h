@@ -46,9 +46,10 @@ struct fstype
 {
   int (*read_super) (int dev, struct superblock *);
   char *fsname;
+  uint magic;
 };
 
-struct fstype *getfstype(char *name);
+struct fstype *getfstype(uint magic);
 
 // Inodes per block.
 #define IPB (BSIZE / sizeof(struct dinode))
