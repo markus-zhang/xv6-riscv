@@ -57,7 +57,7 @@ xvfs_readsb(int dev, struct superblock *sb)
   brelse(bp);
 
   // TODO: Modify getfstype to pass &sb too because sb is n/a in filesystem.c
-  if (getfstype("xvfs", &sb))
+  if (getfstype("xvfs"))
   {
     // TODO: getfstype() is not correctly implemented. It should reject instead of looping through all filesystems.
   }
@@ -66,6 +66,7 @@ xvfs_readsb(int dev, struct superblock *sb)
   {
     return 0;
   }
+  return 0;
 }
 
 int

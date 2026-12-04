@@ -76,7 +76,7 @@ struct fstype *getfstype(char *fsname)
     if (xvstrcmp(fsname, filesystems[i].fsname) == 0)
     {
       // Eh, the superblock is not accessible from filesystem.c
-      if (sb.)
+      // if (sb.)
     }
   }
 
