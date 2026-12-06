@@ -49,7 +49,8 @@ struct fstype
   uint magic;
 };
 
-struct fstype *getfstype(char *);
+struct fstype *getfstype(char *, struct superblock *);
+struct fstype *getfstype_v2(struct superblock *);
 
 // Inodes per block.
 #define IPB (BSIZE / sizeof(struct dinode))

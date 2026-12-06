@@ -56,17 +56,16 @@ xvfs_readsb(int dev, struct superblock *sb)
   memmove(sb, bp->data, sizeof(*sb));
   brelse(bp);
 
-  // TODO: Modify getfstype to pass &sb too because sb is n/a in filesystem.c
-  if (getfstype("xvfs"))
+  // Right now getfstype() validates if the magic in the super block matches the magic in the fstype. The super block was bread() from the disk.
+  if (!getfstype("xvfs", sb))
   {
-    // TODO: getfstype() is not correctly implemented. It should reject instead of looping through all filesystems.
+    return -1;
   }
   // Mismatch
   else
   {
     return 0;
   }
-  return 0;
 }
 
 int
@@ -78,6 +77,19 @@ vsfs_readsb(int dev, struct superblock *sb)
   memmove(sb, bp->data, sizeof(*sb));
   brelse(bp);
   return 0;
+}
+
+static struct fstype *
+vfs_readsb(int dev, struct superblock *sb)
+{
+  printk("readsb: VFS version...\n");
+  struct buf *bp;
+
+  bp = bread(dev, 1);
+  memmove(sb, bp->data, sizeof(*sb));
+  brelse(bp);
+
+  return getfstype_v2(&sb);
 }
 
 // Init fs
@@ -99,56 +111,25 @@ void
 vfsinit(int dev)
 {
   /*
-    Should be something like this:
+    Linux 1.00 does something like this:
     for each fstype in filesystems[]
     {
       fstype.read_super()
     }
+    This is redundant for us, because getfstype() is already doing this.
+    Linux 1.00 uses setup() to call mount_root(). We have neither.
   */
    
-  rootfstype = -1;
+  rootfs = vfs_readsb(dev, &sb);
 
-  // struct fstype *fs;
-
-  for (int i = 0; i <= 1; i++)
+  if (!rootfs)
   {
-    // Now that we do NOT have a supoerblock *, what do we do?
-    // Linux 1.00 calls *_read_super(), what do they do actually?
-    // Since my *_readsb functions do not return pointers, I decided to let them return an integer to indicate success or fail
-    struct fstype fs = filesystems[i];
-
-    if (fs.read_super(dev, &sb))
-    {
-      // We need to tell the kernel which fs is valid
-      // rootfstype is a "global" variable that tells the kernel
-      rootfstype = i;
-      
-      // TODO: What should I do with struct fstype fs? Looks like it's useless now...
-    }
-
-    // TODO: This need more work, because sb is the same for every individual filesystem
-    initlog(dev, &sb);
-    ireclaim(dev);
-
+    panic("invalid file system");
   }
-  // 14166639600
 
-  // readsb(dev, &sb);
-  // switch (sb.magic)
-  // {
-  //   case XVFSMAGIC:
-  //   {
+  initlog(dev, &sb);
+  ireclaim(dev);
 
-  //   }
-  //   case VSFSMAGIC:
-  //   {
-
-  //   }
-  //   default:
-  //   {
-  //     panic("invalid file system");
-  //   }
-  // }
 }
 
 // Zero a block.
