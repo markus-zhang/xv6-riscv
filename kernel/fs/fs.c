@@ -89,7 +89,7 @@ vfs_readsb(int dev, struct superblock *sb)
   memmove(sb, bp->data, sizeof(*sb));
   brelse(bp);
 
-  return getfstype_v2(&sb);
+  return getfstype_v2(sb);
 }
 
 // Init fs
