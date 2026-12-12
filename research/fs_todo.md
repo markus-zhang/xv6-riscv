@@ -14,7 +14,7 @@ I decide to remove all texts in this file and start from scratch. Each TODO shou
 
   This also means I should create two `params.h`, one for xvfs and one for vsfs, and `mkfs_vfs.c` should include one of them based on the `-f` option.
 
-[ ] TODO: Introduce VFS to the kernel and see if it compiles.
+[X] TODO: Introduce VFS to the kernel and see if it compiles.
 
 [ ] TODO: Use mkfs_vfs to make a vsfs image and see if it works in xv6. The only difference is the MAGIC and the size of 3,000 blocks instead of 2,000 blocks, so it should work without issue.
 

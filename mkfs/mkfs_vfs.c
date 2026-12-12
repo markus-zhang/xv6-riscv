@@ -47,7 +47,7 @@ static struct fs_config configs[] =
 // [ boot block | sb block | log | inode blocks | free bit map | data blocks ]
 
 // VFS Project: fssize and magic are different between xvfs and vsfs
-int fssize;
+int fssize = FSSIZE;
 uint magic;
 
 int nbitmap = FSSIZE / BPB + 1;
@@ -113,7 +113,7 @@ main(int argc, char *argv[])
 {
   /**NOTE - It is useful to review the structure of xv6 FS, which is very close to vsfs in the book;
    * [boot sector | superblock | log header block | log blocks | inode blocks | free bit map | data blocks]
-   * Usage in the Makefile: mkfs/mkfs fs.img README $(UPROGS)
+   * Usage in the Makefile: mkfs/mkfs_vfs fs.img README $(UPROGS)
    */
   int i, cc, fd;
   uint rootino, inum, off;
@@ -147,8 +147,8 @@ main(int argc, char *argv[])
    // At least 6 arguments
    // --output fs.img --fs xvfs <file_name>
   if (argc < 6) {
-    fprintf(stderr, "Usage: mkfs --output fs.img --fs xvfs <filename>...\n");
-    fprintf(stderr, "or: mkfs -o fs.img -f xvfs <filename>...\n");
+    fprintf(stderr, "Usage: mkf_vfs --output fs.img --fs xvfs <filename>...\n");
+    fprintf(stderr, "or: mkfs_vfs -o fs.img -f xvfs <filename>...\n");
     exit(1);
   }
 
@@ -185,12 +185,11 @@ main(int argc, char *argv[])
     die(argv[1]);
 
   // VFS Project: Once we know the filesystem, pick the corresponding header file
-  int i = 0;
-  for (; i < sizeof(configs) / sizeof(configs[0]); i++)
+  for (i = 0; i < sizeof(configs) / sizeof(configs[0]); i++)
   {
     if (strncmp(fs, configs[i].name, configs[i].len) == 0)
     {
-      fs = configs[i].size;
+      fssize = configs[i].size;
       magic = configs[i].magic;
       break;
     }
@@ -268,7 +267,10 @@ main(int argc, char *argv[])
   strcpy(de.name, "..");
   iappend(rootino, &de, sizeof(de));
 
-  for (i = 2; i < argc; i++) {
+  // We need to modify starting value of i because mkfs_vfs has more command line arguments
+  // than mkfs -- if we start from 2 the argument is "vfs,img", which is completely wrong.
+  // for (i = 2; i < argc; i++) {
+  for (i = 5; i < argc; i++) {
     // get rid of "user/"
     /**NOTE - This means to get rid of "user" directory. 
      * Everything is flattened out in the root directory.
@@ -280,6 +282,8 @@ main(int argc, char *argv[])
       shortname = argv[i];
 
     assert(index(shortname, '/') == 0);
+
+    printf("file: %s\n", shortname);
 
     if ((fd = open(argv[i], 0)) < 0)
       die(argv[i]);
@@ -301,8 +305,9 @@ main(int argc, char *argv[])
     iappend(rootino, &de, sizeof(de));
 
     while ((cc = read(fd, buf, sizeof(buf))) > 0)
+      // TODO: iappend: Assertion `fbn < MAXFILE' failed.
+      // printf("inum is %d, buf is %s, cc is %d\n", inum, buf, cc);
       iappend(inum, buf, cc);
-
     close(fd);
   }
 
