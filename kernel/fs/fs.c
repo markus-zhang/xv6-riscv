@@ -31,6 +31,7 @@ struct superblock sb;
 
 // VFS Project
 extern struct fstype filesystems[];
+struct fstype *rootfs;
 int rootfstype;
 
 // Read the super block.
@@ -44,21 +45,29 @@ readsb(int dev, struct superblock *sb)
   brelse(bp);
 }
 
-// VFS Project: Remove the static status as filesystem.c needs to reference it
-// TODO: Should take the "default" sb, modify according to the need of this specific filesystem, and return it. However, this is not a pointer so cannot return NULL...but maybe caller can decalre success = -1, and then success = xvfs_readsb(), finally check success.
+// VFS Project: Read the superblock and get the fs type
 int
 xvfs_readsb(int dev, struct superblock *sb)
 {
+  printk("readsb: trying xvfs...\n");
   struct buf *bp;
 
   bp = bread(dev, 1);
   memmove(sb, bp->data, sizeof(*sb));
   brelse(bp);
-  return 0;
+
+  // Right now getfstype() validates if the magic in the super block matches the magic in the fstype. The super block was bread() from the disk.
+  if (!getfstype("xvfs", sb))
+  {
+    return -1;
+  }
+  // Mismatch
+  else
+  {
+    return 0;
+  }
 }
 
-// VFS Project: Remove the static status as filesystem.c needs to reference it
-// TODO: Increment sb->size to 3000, and figure out some filesystem specific data to embed into super block (currently cannot do that because the super block doesn't have that embed -- need to be extremely careful about that embedding, do not want to break existing code...)
 int
 vsfs_readsb(int dev, struct superblock *sb)
 {
@@ -68,6 +77,22 @@ vsfs_readsb(int dev, struct superblock *sb)
   memmove(sb, bp->data, sizeof(*sb));
   brelse(bp);
   return 0;
+}
+
+static struct fstype *
+vfs_readsb(int dev, struct superblock *sb)
+{
+  printk("readsb: VFS version...\n");
+  struct buf *bp;
+
+  bp = bread(dev, 1);
+  memmove(sb, bp->data, sizeof(*sb));
+  brelse(bp);
+
+  // Debug
+  printk("fs size: %d\n", sb->size);
+
+  return getfstype_v2(sb);
 }
 
 // Init fs
@@ -89,56 +114,25 @@ void
 vfsinit(int dev)
 {
   /*
-    Should be something like this:
+    Linux 1.00 does something like this:
     for each fstype in filesystems[]
     {
       fstype.read_super()
     }
+    This is redundant for us, because getfstype() is already doing this.
+    Linux 1.00 uses setup() to call mount_root(). We have neither.
   */
    
-  rootfstype = -1;
+  rootfs = vfs_readsb(dev, &sb);
 
-  // struct fstype *fs;
-
-  for (int i = 0; i <= 1; i++)
+  if (!rootfs)
   {
-    // Now that we do NOT have a supoerblock *, what do we do?
-    // Linux 1.00 calls *_read_super(), what do they do actually?
-    // Since my *_readsb functions do not return pointers, I decided to let them return an integer to indicate success or fail
-    struct fstype fs = filesystems[i];
-
-    if (fs.read_super(dev, &sb))
-    {
-      // We need to tell the kernel which fs is valid
-      // rootfstype is a "global" variable that tells the kernel
-      rootfstype = i;
-      
-      // TODO: What should I do with struct fstype fs? Looks like it's useless now...
-    }
-
-    // TODO: This need more work, because sb is the same for every individual filesystem
-    initlog(dev, &sb);
-    ireclaim(dev);
-
+    panic("invalid file system");
   }
-  // 14166639600
 
-  // readsb(dev, &sb);
-  // switch (sb.magic)
-  // {
-  //   case XVFSMAGIC:
-  //   {
+  initlog(dev, &sb);
+  ireclaim(dev);
 
-  //   }
-  //   case VSFSMAGIC:
-  //   {
-
-  //   }
-  //   default:
-  //   {
-  //     panic("invalid file system");
-  //   }
-  // }
 }
 
 // Zero a block.
@@ -164,18 +158,37 @@ balloc(uint dev)
   struct buf *bp;
 
   bp = 0;
+  // In each of the for loop, reads the bitmap information to find a free block.
+  // In xvfs, since sb.size is 2000, BPB = 8 * 1024, there is only one loop.
+  // The outer loop loops 1 time
   for (b = 0; b < sb.size; b += BPB) {
+    // reads the bitmap block into bp
     bp = bread(dev, BBLOCK(b, sb));
+    // The inner loop loops 2,000 times
     for (bi = 0; bi < BPB && b + bi < sb.size; bi++) {
+      // bi % 8 goes from 0 to 7 and then back to 0
+      // This is to make m as the "tester" of each bit in a byte
       m = 1 << (bi % 8);
+      // bi needs to be the same for every 8 loops
+      // as we need to compare every bit in the byte
+      // e.g. when bi is from 0 to 7, bi/8 is always 0
+      // but each time m is different
       if ((bp->data[bi / 8] & m) == 0) { // Is block free?
+        // m always has a bit set somewhere
         bp->data[bi / 8] |= m;           // Mark block in use.
         log_write(bp);
         brelse(bp);
         bzero(dev, b + bi);
         return b + bi;
       }
+      // Debug
+      // else
+      // {
+      //   printk("block %d not free\t", bi);
+      // }
     }
+    // Debug
+    // printk("\nballoc: out of inner loop, bi is %d\n", bi);
     brelse(bp);
   }
   printk("balloc: out of blocks\n");

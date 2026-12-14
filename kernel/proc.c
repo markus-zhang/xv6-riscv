@@ -523,7 +523,9 @@ forkret(void)
     // File system initialization must be run in the context of a
     // regular process (e.g., because it calls sleep), and thus cannot
     // be run from main().
-    fsinit(ROOTDEV);
+    // NOTE: VFS Project
+    // fsinit(ROOTDEV);
+    vfsinit(ROOTDEV);
 
     // ensure other cores see first=0.
     __atomic_store_n(&first, 0, __ATOMIC_RELEASE);

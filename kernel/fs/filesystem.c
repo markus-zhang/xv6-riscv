@@ -9,10 +9,10 @@
 
 struct fstype filesystems[] = {
 #ifdef CONFIG_XVFS_FS
-  {xvfs_readsb, "xvfs"},
+  {xvfs_readsb, "xvfs", XVFSMAGIC},
 #endif
 #ifdef CONFIG_VSFS_FS
-  {vsfs_readsb, "vsfs"},
+  {vsfs_readsb, "vsfs", VSFSMAGIC},
 #endif
 };
 
@@ -59,20 +59,60 @@ static int xvstrcmp(const char *a, const char *b)
   return (*a) - (*b);
 }
 
-struct fstype *getfstype(char *name)
+struct fstype *getfstype(char *fsname, struct superblock * sb)
 {
-  if (!name)
+  // Just hardcode -- xvfs is index 0 and vsfs is index 1
+  if (!fsname)
   {
-    return &(filesystems[0]);
+    return 0;
   }
 
+  // Loop through all filesystems, find the one matching fsname, and compare the magic with the superblock -- as long as the magic matches, we say that the filesystem is a match. This is obviously VERY crude, but I need this piece of code to push forward and implement this minimum version of VFS.
+
+  // Right now the two filesystems are extremely similar, so comparing the magic is enough
+  int i = 0;
+  for (; i < sizeof(filesystems) / sizeof(filesystems[0]); i++)
+  {
+    if (xvstrcmp(fsname, filesystems[i].fsname) == 0)
+    {
+      if (sb->magic == filesystems[i].magic)
+      {
+        return &filesystems[i];
+      }
+    }
+  }
+
+  return 0;
+
   // Just hardcode -- vsfs is index 0 and vsfs2 is index 1
-  if (xvstrcmp(name, "xvfs") == 0)
+  // if (xvstrcmp(fsname, "xvfs") == 0)
+  // {
+  //   return &(filesystems[0]);
+  // }
+  // else
+  // {
+  //   return &(filesystems[1]);
+  // }
+}
+
+// I think this makes more sense. Let's not copy Linux's code blindly, but have something of our own...
+struct fstype *getfstype_v2(struct superblock * sb)
+{
+  // Just hardcode -- xvfs is index 0 and vsfs is index 1
+  if (!sb)
   {
-    return &(filesystems[0]);
+    return 0;
   }
-  else
+
+  // Loop through all filesystems, compare the magic with the superblock -- as long as the magic matches, we say that the filesystem is a match. This is obviously VERY crude, but I need this piece of code to push forward and implement this minimum version of VFS. Right now the two filesystems are extremely similar, so comparing the magic is enough.
+
+  for (int i = 0; i < sizeof(filesystems) / sizeof(filesystems[0]); i++)
   {
-    return &(filesystems[1]);
+    if (sb->magic == filesystems[i].magic)
+    {
+      return &filesystems[i];
+    }
   }
+
+  return 0;
 }

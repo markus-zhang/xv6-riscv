@@ -3190,6 +3190,13 @@ diskfull(char *s)
 
   unlink("diskfulldir");
 
+  /*
+    Loop for 100 times. For each loop, do the following:
+    - Generate a different filename for each loop
+    - In the inner loop, try to write a maximum of 268 blocks (268KB) into the file, until write() reports that it cannot write a full BSIZE block
+    - Then it's done, close file descriptor
+
+  */
   for (fi = 0; done == 0 && '0' + fi < 0177; fi++) {
     char name[32];
     name[0] = 'b';
@@ -3205,6 +3212,7 @@ diskfull(char *s)
       done = 1;
       break;
     }
+    // MAXFILE = 12 + 256 = 268
     for (int i = 0; i < MAXFILE; i++) {
       char buf[BSIZE];
       if (write(fd, buf, BSIZE) != BSIZE) {
@@ -3214,6 +3222,13 @@ diskfull(char *s)
       }
     }
     close(fd);
+    // I want to investigate the size of the file
+    struct stat st;
+    if (stat(name, &st) < 0)
+    {
+      printf("fstat: %s error\n", name);
+    }
+    printf("file: %s -> size: %ld\n", name, st.size);
   }
 
   // now that there are no free blocks, test that dirlink()

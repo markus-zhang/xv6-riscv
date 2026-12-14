@@ -2,6 +2,7 @@ K=kernel
 F=kernel/fs
 U=user
 I=include
+FS ?= fs
 
 OBJS = \
   $K/entry.o \
@@ -129,6 +130,12 @@ $U/_forktest: $U/forktest.o $(ULIB)
 mkfs/mkfs: mkfs/mkfs.c $I/fs.h $I/param.h
 	gcc -Wno-unknown-attributes -I. -o mkfs/mkfs mkfs/mkfs.c
 
+# Add a mkfs for VFS -- test first and see whether the size matches 3,000 blocks
+# We need to make sure that this increase of size does not impact ANYTHING
+# And please also use a hex editor to check the new, shiny and sexy MAGIC
+mkfs/mkfs_vfs: mkfs/mkfs_vfs.c $I/fs.h $I/param.h
+	gcc -Wno-unknown-attributes -I. -o mkfs/mkfs_vfs mkfs/mkfs_vfs.c
+
 # Prevent deletion of intermediate files, e.g. cat.o, after first build, so
 # that disk image changes after first build are persistent until clean.  More
 # details:
@@ -160,14 +167,18 @@ UPROGS=\
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
 
+# The VFS image
+vfs.img: mkfs/mkfs_vfs README $(UPROGS)
+	mkfs/mkfs_vfs --output vfs.img --fs vsfs README $(UPROGS)
+
 -include kernel/*.d user/*.d kernel/fs/*.d
 
 clean: 
 	rm -f *.tex *.dvi *.idx *.aux *.log *.ind *.ilg \
 	*/*.o */*.d */*.asm */*.sym \
 	*/fs/*.o */fs/*.d \
-	$K/kernel fs.img \
-	mkfs/mkfs .gdbinit \
+	$K/kernel fs.img vfs.img \
+	mkfs/mkfs mkfs/mkfs_vfs .gdbinit \
         $U/usys.S \
 	$(UPROGS)
 
@@ -183,16 +194,16 @@ endif
 
 QEMUOPTS = -machine virt -bios none -kernel $K/kernel -m 128M -smp $(CPUS) -nographic
 QEMUOPTS += -global virtio-mmio.force-legacy=false
-QEMUOPTS += -drive file=fs.img,if=none,format=raw,id=x0
+QEMUOPTS += -drive file=$(FS).img,if=none,format=raw,id=x0
 QEMUOPTS += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 
-qemu: check-qemu-version $K/kernel fs.img
+qemu: check-qemu-version $K/kernel $(FS).img
 	$(QEMU) $(QEMUOPTS)
 
 .gdbinit: .gdbinit.tmpl-riscv
 	sed "s/:1234/:$(GDBPORT)/" < $^ > $@
 
-qemu-gdb: $K/kernel .gdbinit fs.img
+qemu-gdb: $K/kernel .gdbinit $(FS).img
 	@echo "*** Now run 'gdb' in another window." 1>&2
 	$(QEMU) $(QEMUOPTS) -S $(QEMUGDB)
 
