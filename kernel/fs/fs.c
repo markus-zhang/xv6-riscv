@@ -89,6 +89,9 @@ vfs_readsb(int dev, struct superblock *sb)
   memmove(sb, bp->data, sizeof(*sb));
   brelse(bp);
 
+  // Debug
+  printk("fs size: %d\n", sb->size);
+
   return getfstype_v2(sb);
 }
 
@@ -155,18 +158,37 @@ balloc(uint dev)
   struct buf *bp;
 
   bp = 0;
+  // In each of the for loop, reads the bitmap information to find a free block.
+  // In xvfs, since sb.size is 2000, BPB = 8 * 1024, there is only one loop.
+  // The outer loop loops 1 time
   for (b = 0; b < sb.size; b += BPB) {
+    // reads the bitmap block into bp
     bp = bread(dev, BBLOCK(b, sb));
+    // The inner loop loops 2,000 times
     for (bi = 0; bi < BPB && b + bi < sb.size; bi++) {
+      // bi % 8 goes from 0 to 7 and then back to 0
+      // This is to make m as the "tester" of each bit in a byte
       m = 1 << (bi % 8);
+      // bi needs to be the same for every 8 loops
+      // as we need to compare every bit in the byte
+      // e.g. when bi is from 0 to 7, bi/8 is always 0
+      // but each time m is different
       if ((bp->data[bi / 8] & m) == 0) { // Is block free?
+        // m always has a bit set somewhere
         bp->data[bi / 8] |= m;           // Mark block in use.
         log_write(bp);
         brelse(bp);
         bzero(dev, b + bi);
         return b + bi;
       }
+      // Debug
+      // else
+      // {
+      //   printk("block %d not free\t", bi);
+      // }
     }
+    // Debug
+    // printk("\nballoc: out of inner loop, bi is %d\n", bi);
     brelse(bp);
   }
   printk("balloc: out of blocks\n");

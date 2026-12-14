@@ -47,7 +47,7 @@ static struct fs_config configs[] =
 // [ boot block | sb block | log | inode blocks | free bit map | data blocks ]
 
 // VFS Project: fssize and magic are different between xvfs and vsfs
-int fssize = FSSIZE;
+int fssize = 0;
 uint magic;
 
 int nbitmap = FSSIZE / BPB + 1;
@@ -191,6 +191,7 @@ main(int argc, char *argv[])
     {
       fssize = configs[i].size;
       magic = configs[i].magic;
+      printf("fssize: %d\n", fssize);
       break;
     }
   }

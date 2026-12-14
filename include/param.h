@@ -10,6 +10,6 @@
 #define LOGBLOCKS   (MAXOPBLOCKS * 3) // max data blocks in on-disk log
 #define NBUF        (MAXOPBLOCKS * 3) // size of disk block cache
 #define FSSIZE      2000              // size of xvfs file system in blocks
-#define FSSIZE_VSFS 2000              // size of vsfs file system in blocks
+#define FSSIZE_VSFS 3000              // size of vsfs file system in blocks
 #define MAXPATH     128               // maximum file path name
 #define USERSTACK   1                 // user stack pages
