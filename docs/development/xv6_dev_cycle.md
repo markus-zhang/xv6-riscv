@@ -86,4 +86,4 @@ Type	test		Testing
 Type	doc			Documentation
 Type	main		Maintenance
 
-For example, this is a valid issue title: `sys-feat-doc`
+For example, this is a valid issue title: `[sys-feat-doc] Add development cycle documentation`. And the corresponding feature branch: `sys/feat/doc/6-development_cycle` -- GitHub assigned #6 to this issue.
