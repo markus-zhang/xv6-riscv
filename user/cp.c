@@ -1,6 +1,7 @@
 #include "param.h"
 #include "types.h"
 #include "fcntl.h"
+#include "stat.h"
 #include "user/user.h"
 
 struct cp_error
@@ -51,6 +52,17 @@ main(int argc, char *argv[])
   dest = argv[argc - 1];
   src = argv[argc - 2];
 
+  // Debugging starts
+  // struct stat st;
+  // if (stat(dest, &st) < 0)
+  // {
+  //   printf("fstat error for %s\n", dest);
+  //   exit(1);
+  // }
+  // printf("dest type: %d\n", st.type);
+  // exit(0);
+  // Debugging ends
+
   printf("debug: %d\n", debug);
   printf("Copying %s to %s\n", dest, src);
 
@@ -62,7 +74,9 @@ main(int argc, char *argv[])
     err(3, "failed to open src file");
   }
 
-  int fddest = open(dest, O_CREATE);
+  // sys_open() calls create(),
+  // if the file already exists, create() returns its inode instead of reporting an error, by UNIX' convention (e.g. System V).
+  int fddest = open(dest, O_CREATE | O_WRONLY);
   if (fddest < 0)
   {
     close(fdsrc);
