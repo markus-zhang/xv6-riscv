@@ -44,6 +44,20 @@ cp blah some_dir
 
 ### Some notes along the road
 
+#### TODO:
+
+**Why is xv6 able to fail this operation? What should be the default behavior?**
+
+```bash
+# at root
+mkdir temp
+cp README temp
+
+# Copying temp to README
+# failed to open dest file
+```
+In Linux, the behavior is to copy README into the temp directory. **Because file and directory CANNOT share the same name in *nix.**
+
 #### How does xv6 deal with double create()?
 
 So I'm curious about how xv6 deals with double create() -- what happens if the same file is opened in O_CREATE mode twice? For example what if I run `cp README README2` twice?

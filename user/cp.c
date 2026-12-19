@@ -25,10 +25,7 @@ main(int argc, char *argv[])
   int debug = 0;
   char *dest = 0;
   char *src = 0;
-
-  // struct cp_error err[] = {
-  //   {1, "Incorrect number of command line arguments"},
-  // };
+  struct stat st;
 
   if (argc <= 2 || argc >= 5)
   {
@@ -52,21 +49,30 @@ main(int argc, char *argv[])
   dest = argv[argc - 1];
   src = argv[argc - 2];
 
-  // Debugging starts
-  // struct stat st;
-  // if (stat(dest, &st) < 0)
-  // {
-  //   printf("fstat error for %s\n", dest);
-  //   exit(1);
-  // }
-  // printf("dest type: %d\n", st.type);
-  // exit(0);
-  // Debugging ends
+  /*
+    Algo:
+    if src is not a file
+      err(src must be a file)
+    
+    # The only thing we need to double check is when dest is a dir
+    # e.g. if temp is a dir, cp README temp fails
+    # We should instead make it into cp README temp/README
+    # This is consistent with cp in Linux
+    if dest exists
+      if dest is a directory
+        copy src into dest/src
+    
+    # This already works for both of the cases:
+    # cp README README2 -> copy file to file
+    # cp README temp/README2 -> copy file to file under another dir
+    # Whether dest exists has no impact to the result
+    copy src into dest
+    
+  */
 
   printf("debug: %d\n", debug);
-  printf("Copying %s to %s\n", dest, src);
+  printf("Copying %s to %s\n", src, dest);
 
-  // Next step, print the first 512 bytes of the source file
   int fdsrc = open(src, O_RDONLY);
   if (fdsrc < 0)
   {
@@ -74,13 +80,82 @@ main(int argc, char *argv[])
     err(3, "failed to open src file");
   }
 
+  if (fstat(fdsrc, &st) < 0)
+  {
+    close(fdsrc);
+    err(3, "fstat error for source file");
+  }
+
+  if (st.type != T_FILE)
+  {
+    close(fdsrc);
+    err(3, "cp only copies files");
+  }
+
+  // Next step, check desc, it's OK if it doesn't exist
+  // But if it does exist, check whether it is a directory
+  /* TODO: How do I tell between files that fail filestat() system call, and files that do not exist? -> I think this needs more code from filestat() and stat(), fstat(). Maybe skip it for now.
+
+  For example, coreutils has this code snippet:https://github.com/coreutils/coreutils/blob/17387a999c446fab250321a02cbcb7774ec6c032/src/cp.c#L299C1-L305C3
+
+  So apparently lstat can tell the caller function what kind of error it detects. We don't have this luxury, and I don't want to change the system call yet, so let's live with it.
+
+  if (lstat (dest, &sb))
+    {
+      if (errno != ENOENT)
+      {
+        error (0, errno, "%s", dest);
+        return 1;
+      }
+  */
+  // filestat() returns -1 if something is wrong, and 0 if runs successfully
+  int dest_len = strlen(dest);
+  int src_len = strlen(src);
+
+  // for cp README mydir, where mydir is a directory
+  // extra '/' and '\0'
+  // I moved the malloc here from inside of the if statement because it is easier to free() it
+  char *true_dest = malloc(dest_len + src_len + 2);
+  if (stat(dest, &st) == 0)
+  {
+    // file exist, if it is a folder we need to append the filename
+    // e.g. cp README mydir (assuming mydir is a directory)
+    // this should be: cp README mydir/README (and will overwrite if it's already there)
+    printf("stat: %d\n", st.type);
+    if (st.type == T_DIR)
+    {
+      // concatenate into dest/src
+      // TODO: Need to check whether desc has a '/' at the end (e.g. cp README mydir/)
+      // If so we don't need to insert the '/' manually
+      // ^ Actually, not necessary, namex() ignores extra '/'
+      printf("dest is a directory\n");
+      memmove(true_dest, dest, dest_len);
+      true_dest[dest_len] = '/';
+      memmove(true_dest + dest_len + 1, src, src_len);
+      true_dest[dest_len + src_len + 1] = '\0';
+    }
+  }
+  else
+  {
+    // For all other situations, just copy dest into true_dest
+    // cp README README2
+    // cp README mydir/README2
+    // Both are fine with the original dest because xv6 filesystem is able to find files in other directories
+    memmove(true_dest, dest, dest_len);
+    true_dest[dest_len] = '\0';
+  }
+
+  //debug
+  printf("dest: %s\n", true_dest);
+
   // sys_open() calls create(),
   // if the file already exists, create() returns its inode instead of reporting an error, by UNIX' convention (e.g. System V).
-  int fddest = open(dest, O_CREATE | O_WRONLY);
+  int fddest = open(true_dest, O_CREATE | O_WRONLY);
   if (fddest < 0)
   {
     close(fdsrc);
     close(fddest);
+    free(true_dest);
     err(4, "failed to open dest file");
   }
 
@@ -95,12 +170,14 @@ main(int argc, char *argv[])
     {
       close(fdsrc);
       close(fddest);
+      free(true_dest);
       err(5, "failed to write destination file");
     }
   }
 
   close(fdsrc);
   close(fddest);
+  free(true_dest);
 
   exit(0);
 }
