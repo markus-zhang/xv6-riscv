@@ -26,6 +26,10 @@ cp blah.md some_dir/bleh.md
 #    cp blah dir1/dir2
 #    For the above, we should be able to get the fd of dir2 directly, without the need of extra programming -- then use stat() 
 cp blah some_dir
+
+# TODO: Copy file from other directories to a directory
+# This is not done yet
+cp temp/blah some_dir
 ```
 
 ### Expected behaviors

@@ -17,6 +17,37 @@ err(int err_no, char *message)
   exit(err_no);
 }
 
+/*
+  Returns the length of filename without parent path
+  e.g.
+  README -> return 6
+  dir1/dir2/README -> return 6 as well
+  This is to help cp to ONLY append the filename of src to dest
+  e.g.
+  cp dir1/dir2/README dir3
+  The full dest is dir3/README, not dir3/dir1/dir2/README
+*/
+static int
+namelen(char *path)
+{
+  if (!path)
+  {
+    return 0;
+  }
+  int full_len = strlen(path);
+  // Find the last '/'
+  char *p = path + full_len - 1;
+  for (; p >= path; p--)
+  {
+    if (*p == '/')
+    {
+      break;
+    }
+  }
+
+  return full_len - (p - path + 1);
+}
+
 char buf[512];
 
 int 
@@ -32,9 +63,9 @@ main(int argc, char *argv[])
     err(1, "Usage: cp [-d] <src> <dest>\n");
   }
 
-  if (argc == 4)
+  if (strcmp(argv[1], "-d") == 0)
   {
-    if (strcmp(argv[1], "-d") == 0)
+    if (argc == 4)
     {
       debug = 1;
     }
@@ -70,7 +101,7 @@ main(int argc, char *argv[])
     
   */
 
-  printf("debug: %d\n", debug);
+  printf("is debug: %d\n", debug);
   printf("Copying %s to %s\n", src, dest);
 
   int fdsrc = open(src, O_RDONLY);
@@ -94,7 +125,7 @@ main(int argc, char *argv[])
 
   // Next step, check desc, it's OK if it doesn't exist
   // But if it does exist, check whether it is a directory
-  /* TODO: How do I tell between files that fail filestat() system call, and files that do not exist? -> I think this needs more code from filestat() and stat(), fstat(). Maybe skip it for now.
+  /* TODO: How do I tell between files that fail filestat() system call, and files that do not exist? -> I think this needs more code from filestat() and stat(), fstat(). I'll skip it for now.
 
   For example, coreutils has this code snippet:https://github.com/coreutils/coreutils/blob/17387a999c446fab250321a02cbcb7774ec6c032/src/cp.c#L299C1-L305C3
 
@@ -110,9 +141,10 @@ main(int argc, char *argv[])
   */
   // filestat() returns -1 if something is wrong, and 0 if runs successfully
   int dest_len = strlen(dest);
-  int src_len = strlen(src);
+  // Strip of the parent path, just the filename. This is to make sure that when we concatenate the two names like
+  int src_len = namelen(src);
 
-  // for cp README mydir, where mydir is a directory
+  // cp README mydir, where mydir is a directory
   // extra '/' and '\0'
   // I moved the malloc here from inside of the if statement because it is easier to free() it
   char *true_dest = malloc(dest_len + src_len + 2);
@@ -125,11 +157,13 @@ main(int argc, char *argv[])
     if (st.type == T_DIR)
     {
       // concatenate into dest/src
-      // TODO: Need to check whether desc has a '/' at the end (e.g. cp README mydir/)
-      // If so we don't need to insert the '/' manually
-      // ^ Actually, not necessary, namex() ignores extra '/'
+      // NOTE: No need to check whether desc has a '/' at the end (e.g. cp README mydir/),
+      // because skipelem() skips '/' -> multiple '/'s is OK
       printf("dest is a directory\n");
-      memmove(true_dest, dest, dest_len);
+      // For dest such as dir1/dir2/README, we cannot use the full string, use README instead
+      // strlen(dest) - dest_len = 0 for paths that do not have parent directories, such as README,
+      // but for dir1/dir2/README, it moves the pointer to point to 'R'
+      memmove(true_dest, dest + (strlen(dest) - dest_len), dest_len);
       true_dest[dest_len] = '/';
       memmove(true_dest + dest_len + 1, src, src_len);
       true_dest[dest_len + src_len + 1] = '\0';
