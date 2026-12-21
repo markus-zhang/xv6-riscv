@@ -13,3 +13,4 @@ _*
 .gdbinit.tmpl-riscv
 .gdb_history
 TAGS
+.venv
