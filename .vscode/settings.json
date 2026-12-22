@@ -1,0 +1,10 @@
+{
+  "files.associations": {
+    "*.h": "c",
+    "*.tcc": "c",
+    "chrono": "c",
+    "functional": "c",
+    "mutex": "c",
+    "tuple": "c"
+  }
+}

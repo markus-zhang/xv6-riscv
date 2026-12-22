@@ -1,6 +1,7 @@
 K=kernel
 F=kernel/fs
 U=user
+T=tests
 I=include
 FS ?= fs
 
@@ -164,6 +165,8 @@ UPROGS=\
 	$U/_dorphan\
 	$U/_sync\
 	$U/_cp\
+	$U/_head\
+	$T/user/head/_test_head\
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
@@ -181,6 +184,7 @@ clean:
 	$K/kernel fs.img vfs.img \
 	mkfs/mkfs mkfs/mkfs_vfs .gdbinit \
         $U/usys.S \
+	*T/user/head/*.asm *T/user/head/*.sym *T/user/head/*.o *T/user/head/*.d \
 	$(UPROGS)
 
 # try to generate a unique GDB port

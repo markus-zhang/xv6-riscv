@@ -185,6 +185,11 @@ main(int argc, char *argv[])
     char *shortname;
     if (strncmp(argv[i], "user/", 5) == 0)
       shortname = argv[i] + 5;
+    // TODO: Figure out how to accomondate "tests/user/head/blah.c".
+    // We should not hardcode "user/" or "tests/" because they may not work properly.
+    // Instead let's find the filename properly.
+    else if (strncmp(argv[i], "tests/", 6) == 0)
+      shortname = argv[i] + 6;
     else
       shortname = argv[i];
 
