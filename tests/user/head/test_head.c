@@ -10,7 +10,7 @@ int main(int argc, char *argv)
   if (pid == 0)
   {
     char *args[2] = {"head", "README"};
-    exec("/head", args);
+    exec("head", args);
     exit(1);
   }
   else if (pid < 0)

@@ -83,6 +83,30 @@ xint(uint x)
   return y;
 }
 
+void
+findshort(char *longname, char **shortname)
+{
+  if (!longname)
+  {
+    return longname;
+  }
+  
+  int namelen = strlen(longname);
+  // seek the last char before '\0'
+  *shortname = longname + namelen - 1;
+  for (; (*shortname) >= longname; (*shortname) --)
+  {
+    if ((**shortname) == '/')
+    {
+      break;
+    }
+  }
+  // Case 1: We found a '/', so we move forward to the next char, assuming that '/' is not the last char of the string. This is less rigorous than I want, but hey it is just mkfs so we are not supposed to mess up the path.
+  // Case 2: We didn't find a '/', so we are one byte away (left side) from longname. Move forward one byte to grab the whole string.
+  printf("\n");
+  (*shortname) += 1;
+}
+
 int
 main(int argc, char *argv[])
 {
@@ -183,15 +207,13 @@ main(int argc, char *argv[])
      * Everything is flattened out in the root directory.
     */
     char *shortname;
-    if (strncmp(argv[i], "user/", 5) == 0)
-      shortname = argv[i] + 5;
-    // TODO: Figure out how to accomondate "tests/user/head/blah.c".
-    // We should not hardcode "user/" or "tests/" because they may not work properly.
-    // Instead let's find the filename properly.
-    else if (strncmp(argv[i], "tests/", 6) == 0)
-      shortname = argv[i] + 6;
-    else
-      shortname = argv[i];
+    findshort(argv[i], &shortname);
+    // if (strncmp(argv[i], "user/", 5) == 0)
+    //   shortname = argv[i] + 5;
+    // else
+    //   shortname = argv[i];
+    printf("shortname: %s\n", shortname);
+    printf("longname: %s\n", argv[i]);
 
     assert(index(shortname, '/') == 0);
 
