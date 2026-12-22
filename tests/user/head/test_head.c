@@ -18,5 +18,9 @@ int main(int argc, char *argv)
     fprintf(1, "test_head: fork failed\n");
     exit(2);
   }
+
+  int st = 0;
+  wait(&st);
+
   return 0;
 }
