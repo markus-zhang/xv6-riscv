@@ -88,7 +88,7 @@ findshort(char *longname, char **shortname)
 {
   if (!longname)
   {
-    return longname;
+    return;
   }
   
   int namelen = strlen(longname);
