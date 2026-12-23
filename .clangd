@@ -1,0 +1,9 @@
+# Apply only to RISC-V kernel and user code.
+# mkfs.c should still use Apple Silicon architecture
+If:
+  PathMatch: '^(kernel|user)/.*'
+
+# Tell clangd which target architecture to parse.
+CompileFlags:
+  Add:
+    - --target=riscv64-unknown-elf
